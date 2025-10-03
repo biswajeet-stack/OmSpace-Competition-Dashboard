@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aerospace Education Competitive Landscape</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Harmony -->
+    <!-- Application Structure Plan: The SPA is designed as an interactive dashboard. This structure was chosen over a static report to allow Omspace to dynamically explore and filter the competitive landscape based on their strategic priorities. The user flow is: 1) Get a high-level overview from key metrics and charts. 2) Use filters on the left to narrow the focus (e.g., by target audience or offerings). 3) Explore detailed competitor profiles that appear in the main content area. This task-oriented design (explore, filter, analyze) is more intuitive and powerful for strategic decision-making than a linear document. -->
+    <!-- Visualization & Content Choices: 
+        - Key Metrics (Cards): Goal=Inform. Method=HTML/CSS. Interaction=Updates on filter. Justification=Quick, glanceable insights.
+        - Competitor Positioning (Bubble Chart): Goal=Compare/Relationships. Method=Chart.js Canvas. Interaction=Hover for details. Justification=Visually maps out the market structure, showing clusters and outliers based on educational focus and practical application.
+        - Offerings Breakdown (Doughnut Chart): Goal=Compare. Method=Chart.js Canvas. Interaction=Updates to show mix for selected competitor. Justification=Provides a quick view of a competitor's business model focus.
+        - Competitor Profiles (Interactive Cards): Goal=Organize/Inform. Method=HTML/JS. Interaction=Click to expand/view details. Justification=Keeps the main dashboard clean while providing access to deep qualitative data like SWOT analysis on demand.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            max-height: 50vh;
+        }
+        .card-enter {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        .card-enter-active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-backdrop.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            max-width: 90%;
+            width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transform: scale(0.95);
+            transition: transform 0.3s ease;
+        }
+        .modal-backdrop.active .modal-content {
+            transform: scale(1);
+        }
+    </style>
+</head>
+<body>
+    <div class="min-h-screen text-gray-800">
+        <main class="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+            <header class="mb-8 text-center">
+                <h1 class="text-4xl font-bold text-gray-900">Aerospace Education Competitive Landscape</h1>
+                <p class="mt-2 text-lg text-gray-600">An interactive dashboard for analyzing competitors of Omspace Rocket and Education.</p>
+            </header>
+
+            <div id="stats-section" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            </div>
+
+            <div class="lg:grid lg:grid-cols-12 lg:gap-8">
+                <aside class="lg:col-span-3 mb-8 lg:mb-0">
+                    <div class="sticky top-8 bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                        <h3 class="text-xl font-semibold mb-4">Filters</h3>
+                        <div id="filters">
+                            <div>
+                                <h4 class="font-semibold text-gray-700 mb-2">Target Audience</h4>
+                                <div id="audience-filters" class="space-y-2"></div>
+                            </div>
+                            <hr class="my-4">
+                            <div>
+                                <h4 class="font-semibold text-gray-700 mb-2">Core Offerings</h4>
+                                <div id="offering-filters" class="space-y-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+                
+                <div class="lg:col-span-9">
+                    <section id="charts-section" class="mb-8 bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                        <h2 class="text-2xl font-bold mb-4 text-center">Market Positioning</h2>
+                        <p class="text-center text-gray-600 mb-6">This chart visualizes the competitive landscape. The X-axis represents the focus from theoretical education to practical, hands-on application. The Y-axis indicates the breadth of the target audience, from K-12 to university students. Bubble size suggests the company's overall market presence and diversity of offerings.</p>
+                        <div class="chart-container">
+                            <canvas id="competitorBubbleChart"></canvas>
+                        </div>
+                    </section>
+
+                    <section id="competitors-section">
+                        <h2 class="text-2xl font-bold mb-4">Competitor Profiles</h2>
+                        <div id="competitor-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="competitorModal" class="modal-backdrop">
+    </div>
+
+    <script>
+        const competitorData = [
+            {
+                id: 1,
+                name: "Kadacy",
+                logo: "K",
+                audience: ["University", "Professionals"],
+                offerings: ["Online Courses", "Workshops"],
+                description: "Kadacy is a prominent online platform focusing on advanced aerospace topics. They offer specialized courses taught by industry experts, catering primarily to university students and professionals looking to upskill.",
+                swot: {
+                    strengths: ["Strong brand recognition", "Expert instructors", "Wide range of specialized courses"],
+                    weaknesses: ["Limited hands-on/internship opportunities", "Higher price point"],
+                    opportunities: ["Partnerships with universities", "Expansion into corporate training"],
+                    threats: ["Competition from MOOC platforms", "Rapidly changing technology landscape"]
+                },
+                focus: { practical: 6, theoretical: 9 }, 
+                audienceBreadth: 7,
+                marketPresence: 8,
+                offeringMix: { courses: 70, workshops: 30, internships: 0, hardware: 0 }
+            },
+            {
+                id: 2,
+                name: "Hexstar Universe",
+                logo: "H",
+                audience: ["K-12", "University"],
+                offerings: ["Workshops", "Hardware Kits"],
+                description: "Hexstar Universe focuses on making space science accessible and engaging for a younger audience. They are known for their hands-on workshops and model rocketry kits.",
+                swot: {
+                    strengths: ["Strong engagement with K-12 schools", "Practical, hands-on learning model", "Affordable entry-level products"],
+                    weaknesses: ["Lacks advanced, university-level curriculum", "Fewer online course options"],
+                    opportunities: ["Franchise model for workshops", "Partnerships with STEM-focused toy companies"],
+                    threats: ["Competition from general STEM education providers", "Seasonality of school workshops"]
+                },
+                focus: { practical: 9, theoretical: 5 },
+                audienceBreadth: 8,
+                marketPresence: 7,
+                offeringMix: { courses: 10, workshops: 50, internships: 0, hardware: 40 }
+            },
+            {
+                id: 3,
+                name: "Space-Ed India",
+                logo: "SE",
+                audience: ["K-12", "University"],
+                offerings: ["Workshops", "Online Courses", "Internships"],
+                description: "A balanced provider offering a mix of online learning and practical workshops. They have started to build connections with startups to offer limited internship opportunities.",
+                swot: {
+                    strengths: ["Hybrid model (online & offline)", "Covers a wide age range", "Growing industry network for internships"],
+                    weaknesses: ["Brand is less established than specialists", "Internship placements are limited"],
+                    opportunities: ["Becoming a one-stop-shop for space education", "Government grants for skill development"],
+                    threats: ["High operational costs for workshops", "Competition from both online-only and hands-on focused players"]
+                },
+                focus: { practical: 7, theoretical: 7 },
+                audienceBreadth: 9,
+                marketPresence: 6,
+                offeringMix: { courses: 40, workshops: 40, internships: 20, hardware: 0 }
+            },
+            {
+                id: 4,
+                name: "Rocketeers",
+                logo: "R",
+                audience: ["K-12"],
+                offerings: ["Workshops", "Hardware Kits"],
+                description: "Rocketeers is a specialized organization focused on model and high-power rocketry for school students. Their core business revolves around workshops and national-level competitions.",
+                swot: {
+                    strengths: ["Market leader in model rocketry", "Strong community and competition platform", "Deep expertise in a niche area"],
+                    weaknesses: ["Very narrow target audience (K-12 only)", "Limited scope beyond rocketry"],
+                    opportunities: ["International expansion of competitions", "Advanced kits for hobbyists"],
+                    threats: ["Safety regulations around rocketry", "Schools opting for broader STEM programs"]
+                },
+                focus: { practical: 10, theoretical: 4 },
+                audienceBreadth: 4,
+                marketPresence: 5,
+                offeringMix: { courses: 0, workshops: 60, internships: 0, hardware: 40 }
+            },
+            {
+                id: 5,
+                name: "Aeroversity",
+                logo: "A",
+                audience: ["University", "Professionals"],
+                offerings: ["Online Courses", "Internships"],
+                description: "Aeroversity positions itself as a premium bridge to the aerospace industry, much like Omspace. They combine rigorous online courses with guaranteed internship placements through industry partnerships.",
+                swot: {
+                    strengths: ["Strong industry partnerships for internships", "Focus on job placement", "High-quality, in-depth curriculum"],
+                    weaknesses: ["High cost of programs", "Selective admission process", "Dependent on partner company health"],
+                    opportunities: ["Expansion into new domains like space law or policy", "Alumni network as a recruiting tool"],
+                    threats: ["Direct competition from companies like Omspace", "Economic downturns affecting partner hiring"]
+                },
+                focus: { practical: 8, theoretical: 8 },
+                audienceBreadth: 6,
+                marketPresence: 7,
+                offeringMix: { courses: 50, workshops: 0, internships: 50, hardware: 0 }
+            }
+        ];
+
+        const state = {
+            filters: {
+                audience: [],
+                offerings: []
+            }
+        };
+
+        let bubbleChart;
+
+        const audienceFiltersEl = document.getElementById('audience-filters');
+        const offeringFiltersEl = document.getElementById('offering-filters');
+        const competitorGridEl = document.getElementById('competitor-grid');
+        const statsSectionEl = document.getElementById('stats-section');
+        const modalEl = document.getElementById('competitorModal');
+
+        function setupFilters() {
+            const allAudiences = [...new Set(competitorData.flatMap(c => c.audience))];
+            const allOfferings = [...new Set(competitorData.flatMap(c => c.offerings))];
+
+            audienceFiltersEl.innerHTML = allAudiences.map(audience => `
+                <label class="flex items-center space-x-2 text-gray-600 cursor-pointer">
+                    <input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" value="${audience}" data-filter-type="audience">
+                    <span>${audience}</span>
+                </label>
+            `).join('');
+
+            offeringFiltersEl.innerHTML = allOfferings.map(offering => `
+                <label class="flex items-center space-x-2 text-gray-600 cursor-pointer">
+                    <input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" value="${offering}" data-filter-type="offerings">
+                    <span>${offering}</span>
+                </label>
+            `).join('');
+
+            document.querySelectorAll('#filters input[type="checkbox"]').forEach(checkbox => {
+                checkbox.addEventListener('change', handleFilterChange);
+            });
+        }
+
+        function handleFilterChange(event) {
+            const { value, checked, dataset } = event.target;
+            const filterType = dataset.filterType;
+
+            if (checked) {
+                state.filters[filterType].push(value);
+            } else {
+                state.filters[filterType] = state.filters[filterType].filter(item => item !== value);
+            }
+            render();
+        }
+
+        function getFilteredData() {
+            return competitorData.filter(competitor => {
+                const audienceMatch = state.filters.audience.length === 0 ||
+                    state.filters.audience.every(aud => competitor.audience.includes(aud));
+                const offeringMatch = state.filters.offerings.length === 0 ||
+                    state.filters.offerings.every(off => competitor.offerings.includes(off));
+                return audienceMatch && offeringMatch;
+            });
+        }
+        
+        function renderStats(filteredData) {
+            const totalCompetitors = filteredData.length;
+            const avgPracticalFocus = filteredData.length ? (filteredData.reduce((acc, c) => acc + c.focus.practical, 0) / totalCompetitors).toFixed(1) : 'N/A';
+            const primaryOffering = filteredData.length ? 
+                Object.entries(
+                    filteredData.flatMap(c => c.offerings).reduce((acc, offering) => {
+                        acc[offering] = (acc[offering] || 0) + 1;
+                        return acc;
+                    }, {})
+                ).sort((a, b) => b[1] - a[1])[0][0] : 'N/A';
+
+            statsSectionEl.innerHTML = `
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 text-center">
+                    <h4 class="text-lg font-semibold text-gray-500">Competitors Found</h4>
+                    <p class="text-4xl font-bold mt-2">${totalCompetitors}</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 text-center">
+                    <h4 class="text-lg font-semibold text-gray-500">Avg. Practical Focus</h4>
+                    <p class="text-4xl font-bold mt-2">${avgPracticalFocus} / 10</p>
+                </div>
+                 <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 text-center">
+                    <h4 class="text-lg font-semibold text-gray-500">Most Common Offering</h4>
+                    <p class="text-4xl font-bold mt-2">${primaryOffering}</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 text-center">
+                    <h4 class="text-lg font-semibold text-gray-500">Omspace Position</h4>
+                     <p class="text-3xl font-bold mt-2 text-indigo-600">High Practical & Internships</p>
+                </div>
+            `;
+        }
+
+        function renderCompetitorProfiles(filteredData) {
+            competitorGridEl.innerHTML = filteredData.map(competitor => `
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col cursor-pointer hover:shadow-lg hover:border-indigo-300 transition-all duration-300 card-enter" data-competitor-id="${competitor.id}">
+                    <div class="flex items-center mb-4">
+                        <div class="h-12 w-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl font-bold mr-4">${competitor.logo}</div>
+                        <h3 class="text-xl font-bold">${competitor.name}</h3>
+                    </div>
+                    <p class="text-gray-600 mb-4 flex-grow">${competitor.description.substring(0, 100)}...</p>
+                    <div class="flex flex-wrap gap-2">
+                        ${[...competitor.offerings, ...competitor.audience].map(tag => `<span class="bg-gray-100 text-gray-700 text-xs font-medium px-2.5 py-1 rounded-full">${tag}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('[data-competitor-id]').forEach(card => {
+                card.addEventListener('click', () => showModal(card.dataset.competitorId));
+            });
+
+            setTimeout(() => {
+                document.querySelectorAll('.card-enter').forEach(el => el.classList.add('card-enter-active'));
+            }, 10);
+        }
+
+        function renderBubbleChart(filteredData) {
+            const ctx = document.getElementById('competitorBubbleChart').getContext('2d');
+            const data = {
+                datasets: filteredData.map((c, i) => ({
+                    label: c.name,
+                    data: [{
+                        x: c.focus.practical,
+                        y: c.audienceBreadth,
+                        r: c.marketPresence * 2.5
+                    }],
+                    backgroundColor: `hsla(${i * 60}, 70%, 60%, 0.7)`,
+                    borderColor: `hsl(${i * 60}, 70%, 40%)`,
+                    borderWidth: 1,
+                }))
+            };
+
+            if (bubbleChart) {
+                bubbleChart.destroy();
+            }
+
+            bubbleChart = new Chart(ctx, {
+                type: 'bubble',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Practical Application Focus (1-10)'
+                            },
+                            min: 0,
+                            max: 11
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Target Audience Breadth (1-10)'
+                            },
+                            min: 0,
+                            max: 11
+                        }
+                    }
+                }
+            });
+        }
+        
+        function showModal(competitorId) {
+            const competitor = competitorData.find(c => c.id == competitorId);
+            if (!competitor) return;
+
+            const swotList = (title, items) => `
+                <div>
+                    <h5 class="font-semibold text-lg mb-2 text-gray-800">${title}</h5>
+                    <ul class="list-disc list-inside space-y-1 text-gray-600">
+                        ${items.map(item => `<li>${item}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+
+            modalEl.innerHTML = `
+                <div class="modal-content">
+                    <div class="flex justify-between items-start">
+                         <div class="flex items-center mb-4">
+                            <div class="h-16 w-16 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl font-bold mr-4">${competitor.logo}</div>
+                            <h2 class="text-3xl font-bold">${competitor.name}</h2>
+                        </div>
+                        <button id="closeModal" class="text-gray-500 hover:text-gray-800 text-2xl">&times;</button>
+                    </div>
+                    <p class="text-gray-600 my-4">${competitor.description}</p>
+                    
+                    <div class="my-6">
+                        <h4 class="text-xl font-semibold mb-4 text-center">Offerings Breakdown</h4>
+                        <div class="chart-container" style="height: 250px; max-height: 250px;">
+                            <canvas id="offeringDoughnutChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="my-6">
+                        <h4 class="text-xl font-semibold mb-2">SWOT Analysis</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50 p-4 rounded-lg">
+                            ${swotList('Strengths', competitor.swot.strengths)}
+                            ${swotList('Weaknesses', competitor.swot.weaknesses)}
+                            ${swotList('Opportunities', competitor.swot.opportunities)}
+                            ${swotList('Threats', competitor.swot.threats)}
+                        </div>
+                    </div>
+                </div>
+            `;
+            modalEl.classList.add('active');
+
+            renderDoughnutChart(competitor);
+
+            document.getElementById('closeModal').addEventListener('click', hideModal);
+            modalEl.addEventListener('click', (e) => {
+                if (e.target === modalEl) hideModal();
+            });
+        }
+
+        function renderDoughnutChart(competitor) {
+            const ctx = document.getElementById('offeringDoughnutChart').getContext('2d');
+            const data = {
+                labels: ['Courses', 'Workshops', 'Internships', 'Hardware'],
+                datasets: [{
+                    data: [
+                        competitor.offeringMix.courses,
+                        competitor.offeringMix.workshops,
+                        competitor.offeringMix.internships,
+                        competitor.offeringMix.hardware
+                    ],
+                    backgroundColor: ['#4f46e5', '#38bdf8', '#34d399', '#f59e0b'],
+                }]
+            };
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                        }
+                    }
+                }
+            });
+        }
+        
+        function hideModal() {
+            modalEl.classList.remove('active');
+        }
+
+        function render() {
+            const filteredData = getFilteredData();
+            renderStats(filteredData);
+            renderCompetitorProfiles(filteredData);
+            renderBubbleChart(filteredData);
+        }
+
+        function init() {
+            setupFilters();
+            render();
+        }
+
+        init();
+    </script>
+</body>
+</html>
